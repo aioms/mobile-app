@@ -14,6 +14,9 @@ export const getDate = (date: Date | string) => {
   return dayjs(date);
 }
 
+export const getBusinessDateKey = (date: Date = new Date()) =>
+  dayjs(date).tz("Asia/Ho_Chi_Minh").format("YYYY-MM-DD");
+
 export const toISODateTime = (dateStr?: string) => {
   if (!dateStr) return dateStr;
   // If already ISO, return as is

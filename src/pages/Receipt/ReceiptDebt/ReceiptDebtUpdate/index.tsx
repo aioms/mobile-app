@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   IonContent,
   IonHeader,
@@ -12,6 +12,7 @@ import {
   IonTextarea,
   IonCheckbox,
   useIonToast,
+  useIonViewWillEnter,
   IonChip,
   IonLabel,
 } from "@ionic/react";
@@ -123,8 +124,8 @@ const ReceiptDebtUpdate: React.FC = () => {
     });
   };
 
-  useEffect(() => {
-    id && fetchReceiptDebtDetails();
+  useIonViewWillEnter(() => {
+    if (id) void fetchReceiptDebtDetails();
   }, [id]);
 
   const handleRefresh = (event: CustomEvent<RefresherEventDetail>) => {
