@@ -1,4 +1,5 @@
-import { activeReceiptItems } from "@/helpers/receipt-remaining-items";
+import { roundDocumentQuantity } from "@/helpers/document-quantity";
+import { activeReceiptItems, remainingReceiptQuantity } from "@/helpers/receipt-remaining-items";
 import { useState, useEffect, useRef } from "react";
 import { FC } from "react";
 import { IonButton, IonIcon, IonRippleEffect } from "@ionic/react";
@@ -6,7 +7,7 @@ import { scanOutline, search } from "ionicons/icons";
 
 import { IReceiptItemPeriod } from "@/types/receipt-debt.type";
 import PurchasePeriod from "./PurchasePeriod";
-import { getDate } from "@/helpers/date";
+import { getBusinessDateKey } from "@/helpers/date";
 
 type Props = {
   items: Record<string, IReceiptItemPeriod[]>;
@@ -41,7 +42,7 @@ const PurchasePeriodList: FC<Props> = ({
   const productItemsListRef = useRef<HTMLDivElement>(null);
 
   // Get all items as a flat array for counting and scrolling logic
-  const allItems = Object.values(items).flat();
+  const allItems = Object.values(items).flatMap(activeReceiptItems);
 
   // Show/hide down arrow based on scroll position
   useEffect(() => {
@@ -101,7 +102,7 @@ const PurchasePeriodList: FC<Props> = ({
 
   // Helper function to check if a period is editable (current date)
   const isCurrentDatePeriod = (dateKey: string) => {
-    const currentDateKey = getDate(new Date()).format("YYYY-MM-DD");
+    const currentDateKey = getBusinessDateKey();
     return dateKey === currentDateKey;
   };
 
@@ -135,7 +136,7 @@ const PurchasePeriodList: FC<Props> = ({
         className="max-h-96 overflow-y-auto"
         data-product-items-container="true"
       >
-        {Object.keys(items).length === 0 ? (
+        {allItems.length === 0 ? (
           <div className="p-6 text-center text-gray-500 mt-4 bg-gray-50 rounded-lg">
             <p className="text-base font-medium">Chưa có đợt thu nào</p>
             <p className="text-sm mt-2">
@@ -156,12 +157,12 @@ const PurchasePeriodList: FC<Props> = ({
               >
                 {/* Render only one PurchasePeriod component per date group */}
                 <div data-product-item="true">
-                  {dateItems.some(item => item.quantity > (item.returnedQuantity || 0)) && <PurchasePeriod
-                    items={activeReceiptItems(dateItems).map(item => ({ ...item, quantity: item.quantity - (item.returnedQuantity || 0), originalQuantity: Math.max(0, (item.originalQuantity || 0) - (item.returnedQuantity || 0)) }))}
+                  {dateItems.some(item => remainingReceiptQuantity(item) > 0) && <PurchasePeriod
+                    items={activeReceiptItems(dateItems).map(item => ({ ...item, quantity: remainingReceiptQuantity(item), originalQuantity: remainingReceiptQuantity({ ...item, quantity: item.originalQuantity || 0 }) }))}
                     periodDate={date}
                     editable={isCurrentDatePeriod(date)}
                     onQuantityChange={(itemId, newQuantity) =>
-                      onQuantityChange?.(date, itemId, newQuantity + (dateItems.find(item => item.id === itemId)?.returnedQuantity || 0))
+                      onQuantityChange?.(date, itemId, roundDocumentQuantity(newQuantity + (dateItems.find(item => item.id === itemId)?.returnedQuantity || 0)))
                     }
                     onPriceChange={(itemId, newPrice) =>
                       onPriceChange?.(date, itemId, newPrice)

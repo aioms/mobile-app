@@ -1,3 +1,6 @@
+import { MIN_DOCUMENT_QUANTITY, parseDocumentQuantity, roundDocumentQuantity } from "@/helpers/document-quantity";
+import { getImportGiftQuantity, getImportItemAmount } from "@/helpers/receipt-import-pricing";
+import ImportGiftFields, { type ImportGiftMode } from "../ImportGiftFields";
 import { formatCurrency, parseCurrencyInput, formatProductCode } from "@/helpers/formatters";
 import {
   IonButton,
@@ -18,7 +21,8 @@ type Props = {
   inventory: number;
   costPrice: number;
   discount: number;
-  quantity?: number; // Add quantity prop
+  quantity?: number;
+  metadata?: Record<string, unknown>;
   onRowChange?: (data: any) => void;
   onRemoveItem?: (id: string) => void;
 };
@@ -31,7 +35,8 @@ const ReceiptItem: FC<Props> = ({
   inventory,
   costPrice,
   discount,
-  quantity: initialQuantity = 1, // Accept quantity prop with default value
+  quantity: initialQuantity = 1,
+  metadata,
   onRowChange,
   onRemoveItem,
 }) => {
@@ -40,7 +45,16 @@ const ReceiptItem: FC<Props> = ({
     formatCurrency(costPrice)
   );
   const [newCostPrice, setNewCostPrice] = useState<number>(costPrice);
-  const [newDiscount, setNewDiscount] = useState<number>(discount);
+  const [discountInput, setDiscountInput] = useState(String(discount));
+  const [quantityInput, setQuantityInput] = useState<string | null>(null);
+  const [giftMode, setGiftMode] = useState<ImportGiftMode>(
+    metadata?.isGift === true ? "whole" : Number(metadata?.giftQuantity) > 0 ? "bonus" : "none"
+  );
+  const [giftInput, setGiftInput] = useState(String(metadata?.giftQuantity || 1));
+  const isGift = giftMode === "whole";
+  const giftQuantity = giftMode === "bonus" ? getImportGiftQuantity(giftInput) : 0;
+  const newDiscount = isGift || discountInput.trim() === "" ? 0 : parseDocumentQuantity(discountInput);
+  const totalPrice = getImportItemAmount({ quantity, costPrice: newCostPrice, discount: newDiscount, metadata: { isGift } });
 
   const handleCostPriceChange = (value: string | null | undefined) => {
     if (value !== null && value !== undefined) {
@@ -52,41 +66,19 @@ const ReceiptItem: FC<Props> = ({
     }
   };
 
-  const handleDiscountChange = (value: number | null) => {
-    if (value !== null && value >= 0 && value <= 100) {
-      setNewDiscount(value);
-    }
-  };
-
-  const handleQuantityChange = (newQuantity: number) => {
-    if (newQuantity >= 0) {
-      setQuantity(newQuantity);
-    }
-  };
-
-  // Add useEffect to sync internal state with prop changes
   useEffect(() => {
     setQuantity(initialQuantity);
   }, [initialQuantity]);
 
   useEffect(() => {
-    if (typeof newCostPrice === "number" && typeof newDiscount === "number") {
-      if (typeof quantity === "number") {
-        const totalPrice = quantity * newCostPrice * (1 - newDiscount / 100);
-        onRowChange?.({
-          id,
-          productCode,
-          productName,
-          code,
-          inventory,
-          quantity,
-          costPrice: newCostPrice,
-          discount: newDiscount,
-          totalPrice,
-        });
-      }
-    }
-  }, [newCostPrice, newDiscount, quantity]);
+    onRowChange?.({
+      id, productCode, productName, code, inventory, quantity,
+      costPrice: isGift ? 0 : newCostPrice,
+      discount: newDiscount,
+      metadata: { ...metadata, isGift, giftQuantity },
+      totalPrice,
+    });
+  }, [newCostPrice, newDiscount, quantity, isGift, giftQuantity]);
 
   return (
     <div className="p-4 bg-white border-b border-gray-100 last:border-b-0 space-y-3">
@@ -109,11 +101,14 @@ const ReceiptItem: FC<Props> = ({
 
       {/* Inputs Section */}
       <div className="grid grid-cols-2 gap-3 mt-2">
+        <ImportGiftFields mode={giftMode} quantity={giftInput} onModeChange={setGiftMode} onQuantityChange={setGiftInput} />
         <div>
           <label className="text-xs font-medium text-gray-700 mb-1 block">Giá nhập</label>
           <input
             type="text"
-            value={formattedCostPrice}
+            aria-label="Giá nhập"
+            value={isGift ? "0" : formattedCostPrice}
+            disabled={isGift}
             onChange={(e) => handleCostPriceChange(e.target.value)}
             className="w-full bg-gray-50 border border-gray-200 rounded-lg h-9 px-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-white transition-colors"
           />
@@ -122,11 +117,13 @@ const ReceiptItem: FC<Props> = ({
           <label className="text-xs font-medium text-gray-700 mb-1 block">Chiết khấu (%)</label>
           <div className="relative">
             <input
-              type="number"
-              value={newDiscount}
-              onChange={(e) => handleDiscountChange(parseFloat(e.target.value) || 0)}
-              min={0}
-              max={100}
+              type="text"
+              inputMode="decimal"
+              aria-label="Chiết khấu (%)"
+              aria-invalid={!(newDiscount >= 0 && newDiscount <= 100)}
+              value={isGift ? "0" : discountInput}
+              disabled={isGift}
+              onChange={(e) => setDiscountInput(e.target.value)}
               className="w-full bg-gray-50 border border-gray-200 rounded-lg h-9 pl-3 pr-6 text-sm focus:outline-none focus:border-blue-500 focus:bg-white transition-colors"
             />
             <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">%</span>
@@ -141,22 +138,27 @@ const ReceiptItem: FC<Props> = ({
           <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg h-8 px-1">
             <button
               className="w-6 h-6 flex items-center justify-center text-gray-500 hover:text-blue-500 hover:bg-white rounded"
-              onClick={() => handleQuantityChange(quantity - 1)}
+              onClick={() => setQuantity(Math.max(MIN_DOCUMENT_QUANTITY, roundDocumentQuantity(quantity - 1)))}
             >
               <IonIcon icon={remove} className="text-sm" />
             </button>
             <input
-              type="number"
-              className="w-10 bg-transparent text-center text-sm font-medium focus:outline-none"
-              value={quantity}
+              type="text"
+              inputMode="decimal"
+              aria-label="Số lượng nhập"
+              className="w-14 bg-transparent text-center text-sm font-medium focus:outline-none"
+              value={quantityInput ?? (Number.isFinite(quantity) ? String(quantity) : "")}
               onChange={(e) => {
-                const value = e.currentTarget.value ? parseInt(e.currentTarget.value.toString()) : 0;
-                handleQuantityChange(value);
+                setQuantityInput(e.currentTarget.value);
+                setQuantity(parseDocumentQuantity(e.currentTarget.value));
+              }}
+              onBlur={() => {
+                if (quantity > 0) setQuantityInput(null);
               }}
             />
             <button
               className="w-6 h-6 flex items-center justify-center text-gray-500 hover:text-blue-500 hover:bg-white rounded"
-              onClick={() => handleQuantityChange(quantity + 1)}
+              onClick={() => setQuantity(roundDocumentQuantity(quantity + 1))}
             >
               <IonIcon icon={add} className="text-sm" />
             </button>
@@ -164,7 +166,7 @@ const ReceiptItem: FC<Props> = ({
         </div>
         <div className="text-right">
           <div className="font-bold text-sm text-blue-600">
-            {formatCurrency(quantity * newCostPrice * (1 - newDiscount / 100))}
+            {formatCurrency(totalPrice || 0)}
           </div>
         </div>
       </div>

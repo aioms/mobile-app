@@ -1,3 +1,4 @@
+import { MIN_DOCUMENT_QUANTITY, parseDocumentQuantity, roundDocumentQuantity } from "@/helpers/document-quantity";
 import { FC, useState, useEffect, useMemo } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { IonButton, IonIcon, IonInput, IonCheckbox, CheckboxChangeEventDetail } from "@ionic/react";
@@ -18,7 +19,7 @@ type Props = {
   editable?: boolean;
 };
 
-const minQuantity = 1;
+const minQuantity = MIN_DOCUMENT_QUANTITY;
 
 const PurchasePeriod: FC<Props> = ({
   items,
@@ -106,7 +107,7 @@ const PurchasePeriod: FC<Props> = ({
   // Get available inventory for current item
   const getAvailableInventory = (item: IReceiptItemPeriod): number => {
     const inventory = item.inventory || 0;
-    return Math.max(0, inventory);
+    return roundDocumentQuantity(Math.max(0, inventory) + (item.originalQuantity || 0));
   };
 
   // Maximum quantity constraint based on shipNow state
@@ -189,59 +190,16 @@ const PurchasePeriod: FC<Props> = ({
     }
   };
 
-  const handleQuantityInputChange = (value: string | null | undefined) => {
-    if (value !== null && value !== undefined) {
-      setQuantityInputValue(value);
-      const numericValue = parseInt(value, 10);
-
-      if (value === "" || isNaN(numericValue)) {
-        setQuantityError("Vui lòng nhập số hợp lệ");
-        return;
-      }
-
-      if (numericValue < 0) {
-        setQuantityError("Số lượng không thể âm");
-        return;
-      }
-
-      if (updateQuantity(numericValue)) {
-        handleQuantityChange(numericValue);
-      }
-    }
+  const commitQuantityInput = () => {
+    const quantity = parseDocumentQuantity(quantityInputValue);
+    if (!updateQuantity(quantity)) return;
+    setQuantityInputValue(quantity.toString());
+    if (quantity !== currentItem.quantity) handleQuantityChange(quantity);
   };
 
-  // Handle decrement button with special case for quantity 1 -> 0
   const handleDecrement = () => {
-    const currentQty = currentItem.quantity;
-    const newQuantity = currentQty > minQuantity ? currentQty - 1 : minQuantity;
-
-    if (newQuantity === 0 && currentQty === 1 && totalItems === 1) {
-      // This is the last item and user is trying to set quantity to 0
-      // Let the parent component handle the confirmation modal
-      handleQuantityChange(0);
-    } else if (updateQuantity(newQuantity)) {
-      handleQuantityChange(newQuantity);
-    }
-  };
-
-  const handleQuantityInputBlur = () => {
-    if (quantityInputValue === "" || isNaN(parseInt(quantityInputValue, 10))) {
-      // Reset to current valid quantity
-      const currentQuantity = currentItem.quantity;
-      setQuantityInputValue(currentQuantity.toString());
-      setQuantityError("");
-    }
-  };
-
-  const handleQuantityInputKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      const numericValue = parseInt(quantityInputValue, 10);
-      if (!isNaN(numericValue) && updateQuantity(numericValue)) {
-        handleQuantityChange(numericValue);
-      }
-      (e.target as HTMLInputElement).blur();
-    }
+    const quantity = Math.max(minQuantity, currentItem.originalQuantity || 0, roundDocumentQuantity(currentItem.quantity - 1));
+    if (updateQuantity(quantity)) handleQuantityChange(quantity);
   };
 
   const handleQuantityChange = (newQuantity: number) => {
@@ -302,7 +260,7 @@ const PurchasePeriod: FC<Props> = ({
     onShipNowChange?.(itemId, checked);
 
     // Revalidate quantity when shipNow changes
-    if (!checked) {
+    if (!checked && currentItem.quantity > getAvailableInventory(currentItem)) {
       const availableQuantity = getAvailableInventory(currentItem);
       const newQty = availableQuantity;
       setQuantities((prev) => ({ ...prev, [itemId]: newQty }));
@@ -388,7 +346,7 @@ const PurchasePeriod: FC<Props> = ({
               <div className="flex items-center">
                 <button
                   type="button"
-                  className={`w-10 h-10 rounded-lg flex items-center justify-center text-xl font-bold ${currentItem.quantity <= minQuantity
+                  className={`w-11 h-11 rounded-lg flex items-center justify-center text-xl font-bold ${currentItem.quantity <= minQuantity
                     ? "bg-gray-200 text-gray-400 cursor-not-allowed"
                     : "bg-gray-100 text-teal-500 hover:bg-gray-200"
                     }`}
@@ -400,11 +358,17 @@ const PurchasePeriod: FC<Props> = ({
                   –
                 </button>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
                   value={quantityInputValue}
-                  onChange={(e) => handleQuantityInputChange(e.target.value)}
-                  onBlur={handleQuantityInputBlur}
-                  onKeyDown={handleQuantityInputKeyPress}
+                  onChange={(e) => setQuantityInputValue(e.target.value)}
+                  onBlur={commitQuantityInput}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      e.currentTarget.blur();
+                    }
+                  }}
                   min={minQuantity}
                   max={maxQuantity}
                   disabled={!isNewItem}
@@ -415,13 +379,14 @@ const PurchasePeriod: FC<Props> = ({
                 />
                 <button
                   type="button"
-                  className={`w-10 h-10 rounded-lg flex items-center justify-center text-xl font-bold ${currentItem.quantity >= maxQuantity
+                  className={`w-11 h-11 rounded-lg flex items-center justify-center text-xl font-bold ${currentItem.quantity >= maxQuantity
                     ? "bg-gray-200 text-gray-400 cursor-not-allowed"
                     : "bg-gray-100 text-teal-500 hover:bg-gray-200"
                     }`}
                   onClick={() => {
-                    if (updateQuantity(currentItem.quantity + 1)) {
-                      handleQuantityChange(currentItem.quantity + 1);
+                    const quantity = Math.min(maxQuantity, roundDocumentQuantity(currentItem.quantity + 1));
+                    if (updateQuantity(quantity)) {
+                      handleQuantityChange(quantity);
                     }
                   }}
                   disabled={currentItem.quantity >= maxQuantity || !isNewItem}
@@ -476,7 +441,7 @@ const PurchasePeriod: FC<Props> = ({
                   {/* Nếu là đợt cũ thì sử dụng costPrice từ receipt item */}
                   {formatCurrency(editable && isNewItem ? currentItem.sellingPrice : currentItem.costPrice)}
                 </span>
-                {editable && isNewItem && (
+                {editable && isNewItem && !currentItem.returnedQuantity && (
                   <IonButton
                     fill="clear"
                     size="small"
@@ -558,7 +523,7 @@ const PurchasePeriod: FC<Props> = ({
           <div className="flex items-center mt-3 p-2">
             <IonCheckbox
               checked={isShipNow}
-              disabled={getAvailableInventory(currentItem) === 0}
+              disabled={getAvailableInventory(currentItem) === 0 || Boolean(currentItem.returnedQuantity)}
               onIonChange={handleShipNowChange}
               className="ship-now-checkbox scale-110"
               style={{ "--border-radius": "6px" }}

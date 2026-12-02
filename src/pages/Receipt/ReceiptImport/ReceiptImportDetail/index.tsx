@@ -1,4 +1,4 @@
-import { isValidImportDiscount } from "@/helpers/receipt-import-pricing";
+import { getImportItemAmount, getImportTotalQuantity, isValidImportItem } from "@/helpers/receipt-import-pricing";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useHistory, useParams } from "react-router";
 
@@ -443,10 +443,8 @@ const ReceiptImportDetail: React.FC = () => {
   };
 
   const handleUpdate = async () => {
-    if (receipt?.items.some((item) => !item.metadata?.isGift && (
-      !isValidImportDiscount(item.discount ?? 0, item.costPrice, item.discountType)
-    ))) {
-      await presentToast({ message: "Kiểm tra chiết khấu: 0–100%, tối đa 3 số thập phân, hoặc số tiền không vượt giá nhập", duration: 2500, color: "danger" });
+    if (receipt?.items.some((item) => !isValidImportItem(item))) {
+      await presentToast({ message: "Kiểm tra số lượng tặng và chiết khấu. Dùng tối đa 3 số thập phân.", duration: 2500, color: "danger" });
       return;
     }
     try {
@@ -525,10 +523,8 @@ const ReceiptImportDetail: React.FC = () => {
   };
 
   const handleRequestApproval = async () => {
-    if (receipt?.items.some((item) => !item.metadata?.isGift && (
-      !isValidImportDiscount(item.discount ?? 0, item.costPrice, item.discountType)
-    ))) {
-      await presentToast({ message: "Kiểm tra chiết khấu: 0–100%, tối đa 3 số thập phân, hoặc số tiền không vượt giá nhập", duration: 2500, color: "danger" });
+    if (receipt?.items.some((item) => !isValidImportItem(item))) {
+      await presentToast({ message: "Kiểm tra số lượng tặng và chiết khấu. Dùng tối đa 3 số thập phân.", duration: 2500, color: "danger" });
       return;
     }
     try {
@@ -545,6 +541,7 @@ const ReceiptImportDetail: React.FC = () => {
 
       await updateReceiptImport(receipt.id, {
         status: ReceiptImportStatus.WAITING,
+        items: receipt.items,
       });
 
       await presentToast({
@@ -571,10 +568,8 @@ const ReceiptImportDetail: React.FC = () => {
   };
 
   const handleComplete = async () => {
-    if (receipt?.items.some((item) => !item.metadata?.isGift && (
-      !isValidImportDiscount(item.discount ?? 0, item.costPrice, item.discountType)
-    ))) {
-      await presentToast({ message: "Kiểm tra chiết khấu: 0–100%, tối đa 3 số thập phân, hoặc số tiền không vượt giá nhập", duration: 2500, color: "danger" });
+    if (receipt?.items.some((item) => !isValidImportItem(item))) {
+      await presentToast({ message: "Kiểm tra số lượng tặng và chiết khấu. Dùng tối đa 3 số thập phân.", duration: 2500, color: "danger" });
       return;
     }
     try {
@@ -1010,27 +1005,14 @@ const ReceiptImportDetail: React.FC = () => {
   const calculatedTotalAmount = useMemo(() => {
     if (!receipt?.items || receipt.items.length === 0) return 0;
 
-    return receipt.items.reduce((total, item) => {
-      const subTotal = item.quantity * item.costPrice;
-      let itemTotal = 0;
-
-      if (!item.discountType || item.discountType === DiscountType.PERCENTAGE) {
-        itemTotal = subTotal * (1 - (item.discount || 0) / 100);
-      } else {
-        itemTotal = subTotal - (item.discount || 0) * item.quantity;
-      }
-
-      return total + (item.metadata?.isGift ? 0 : Math.round(itemTotal));
-    }, 0);
+    return receipt.items.reduce((total, item) => total + getImportItemAmount(item), 0);
   }, [receipt?.items]);
 
   // Calculate total quantity from items
   const calculatedTotalQuantity = useMemo(() => {
     if (!receipt?.items || receipt.items.length === 0) return 0;
 
-    return receipt.items.reduce((total, item) => {
-      return total + item.quantity;
-    }, 0);
+    return getImportTotalQuantity(receipt.items);
   }, [receipt?.items]);
 
   // Current VAT percent, taken from the editable form while it can still be

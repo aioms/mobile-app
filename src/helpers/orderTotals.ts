@@ -17,10 +17,10 @@ export function calculateOrderTotals(
   discountAmount: number,
   isInternalTransfer: boolean,
 ): OrderTotals {
-  const subtotal = items.reduce(
+  const subtotal = Math.round(items.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0,
-  );
+  ));
   const vatAmount = isInternalTransfer
     ? 0
     : Math.round(items.reduce(

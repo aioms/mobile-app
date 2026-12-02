@@ -1,3 +1,5 @@
+import { remainingReceiptQuantity } from "@/helpers/receipt-remaining-items";
+import { parseDocumentQuantity } from "@/helpers/document-quantity";
 import React, { useState, useEffect } from "react";
 import { IonInput, IonButton, IonIcon, IonChip, useIonToast } from "@ionic/react";
 import { createOutline, checkmarkOutline, closeOutline } from "ionicons/icons";
@@ -45,10 +47,10 @@ const EditableProductItem: React.FC<IEditableProductItemProps> = ({
   const validateInputs = () => {
     const newErrors: { quantity?: string; costPrice?: string } = {};
 
-    const quantity = parseInt(editValues.quantity);
+    const quantity = parseDocumentQuantity(editValues.quantity);
     const costPrice = parseCurrencyInput(editValues.costPrice);
 
-    if (!editValues.quantity || quantity <= 0) {
+    if (!Number.isFinite(quantity) || quantity <= 0) {
       newErrors.quantity = "Số lượng phải lớn hơn 0";
     }
 
@@ -90,7 +92,7 @@ const EditableProductItem: React.FC<IEditableProductItemProps> = ({
       return;
     }
 
-    const quantity = parseInt(editValues.quantity);
+    const quantity = parseDocumentQuantity(editValues.quantity);
     const costPrice = parseCurrencyInput(editValues.costPrice);
 
     await withLoading(async () => {
@@ -147,7 +149,7 @@ const EditableProductItem: React.FC<IEditableProductItemProps> = ({
 
   const handleQuantityChange = (value: string) => {
     // Only allow numeric input
-    const numericValue = value.replace(/[^0-9]/g, "");
+    const numericValue = value;
     setEditValues(prev => ({ ...prev, quantity: numericValue }));
 
     if (errors.quantity) {
@@ -165,8 +167,8 @@ const EditableProductItem: React.FC<IEditableProductItemProps> = ({
   };
 
   const totalPrice = item.isEditing
-    ? parseInt(editValues.quantity || "0") * parseCurrencyInput(editValues.costPrice || "0")
-    : item.costPrice * item.quantity;
+    ? (parseDocumentQuantity(editValues.quantity) || 0) * parseCurrencyInput(editValues.costPrice || "0")
+    : item.costPrice * remainingReceiptQuantity(item);
 
   return (
     <div className={`rounded-lg p-4 ${item.metadata?.shipNow ? 'bg-orange-50' : 'bg-gray-50'}`}>
@@ -205,6 +207,7 @@ const EditableProductItem: React.FC<IEditableProductItemProps> = ({
                 <IonInput
                   type="text"
                   value={editValues.quantity}
+                  inputMode="decimal"
                   onIonInput={(e) => handleQuantityChange(e.detail.value!)}
                   className="w-full text-base font-semibold text-gray-900"
                   placeholder="Nhập số lượng"
@@ -215,7 +218,7 @@ const EditableProductItem: React.FC<IEditableProductItemProps> = ({
               )}
             </div>
           ) : (
-            <div className="text-lg font-bold text-gray-900">{Math.max(0, item.quantity - (item.returnedQuantity || 0))}</div>
+            <div className="text-lg font-bold text-gray-900">{remainingReceiptQuantity(item)}</div>
           )}
         </div>
 

@@ -1,3 +1,4 @@
+import { roundDocumentQuantity } from "@/helpers/document-quantity";
 import Attachments from "./components/Attachments";
 import { useState, useMemo, useEffect } from "react";
 import { IonBackButton, IonButton, IonButtons, IonContent, IonFooter, IonHeader, IonPage, IonSpinner, IonTitle, IonToolbar, useIonAlert, useIonModal, useIonViewDidEnter, useIonViewWillLeave } from "@ionic/react";
@@ -54,7 +55,7 @@ export default function DmsgOrder() {
   const [uploading, setUploading] = useState(false);
   const confirm = (status: "draft" | "completed" | "cancelled") => {
     if (uploading) return;
-    if (status !== "cancelled" && editor.items.some((item) => !Number.isSafeInteger(item.quantity) || item.quantity < 1)) { editor.setError("Số lượng phải là số nguyên lớn hơn 0"); return; }
+    if (status !== "cancelled" && editor.items.some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0 || item.quantity > 1000000000 || item.quantity !== roundDocumentQuantity(item.quantity))) { editor.setError("Số lượng phải dương và có tối đa 3 chữ số thập phân"); return; }
     void alert({
       header: status === "cancelled" ? "Hủy đơn ĐMSG?" : status === "draft" ? "Lưu nháp đơn ĐMSG?" : editor.completed ? "Lưu chỉnh sửa đơn ĐMSG?" : "Hoàn thành và thanh toán đơn ĐMSG?",
       message: status === "cancelled" ? "Hàng sẽ hoàn về kho và đảo doanh thu/lợi nhuận. Các giao dịch tiền đã phát sinh vẫn giữ để đối soát."

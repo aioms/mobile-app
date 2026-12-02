@@ -1,3 +1,4 @@
+import { parseDocumentQuantity } from "@/helpers/document-quantity";
 import React, { useState, useEffect, useMemo } from "react";
 import { IonChip } from "@ionic/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -81,16 +82,12 @@ const SlideableReceiptItem: React.FC<SlideableReceiptItemProps> = ({
   };
 
   const handleInventoryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    // Allow empty string or valid numbers (including negative)
-    if (value === "" || value === "-" || !isNaN(Number(value))) {
-      setEditingInventory(value);
-    }
+    setEditingInventory(e.target.value);
   };
 
   const handleInventoryBlur = () => {
     setIsEditing(false);
-    const newInventory = parseInt(editingInventory, 10);
+    const newInventory = parseDocumentQuantity(editingInventory);
     
     // Validate the input
     if (isNaN(newInventory)) {
@@ -202,7 +199,9 @@ const SlideableReceiptItem: React.FC<SlideableReceiptItemProps> = ({
               <td className="px-1 py-3 text-center align-middle">
                 {isEditable && isEditing ? (
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
+                    aria-label="Tồn kho thực tế"
                     value={editingInventory}
                     onChange={handleInventoryChange}
                     onBlur={handleInventoryBlur}

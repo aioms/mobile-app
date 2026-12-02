@@ -47,6 +47,7 @@ export interface IProductItem {
   createdAt: string;
   periodId?: string;
   receiptPeriodId?: string;
+  sourceReceiptReturnId?: string | null;
   originalQuantity?: number;
   recipientName?: string;
   metadata?: {

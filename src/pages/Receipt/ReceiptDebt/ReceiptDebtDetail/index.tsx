@@ -1,3 +1,5 @@
+import { getBusinessDateKey } from "@/helpers/date";
+import { remainingReceiptQuantity } from "@/helpers/receipt-remaining-items";
 import { receiptPaymentSummary } from "@/helpers/receiptPaymentSummary";
 import React, { useState, useCallback } from "react";
 import { useHistory, useParams } from "react-router";
@@ -261,6 +263,13 @@ const ReceiptDebtDetail: React.FC = () => {
       )
       .filter(item => item.quantity > (item.returnedQuantity || 0));
 
+    const returnedToday = (items[getBusinessDateKey()] || []).some(item =>
+      !item.sourceReceiptReturnId && (item.returnedQuantity || 0) > 0 && remainingReceiptQuantity(item) === 0
+    );
+    const canAddPeriod = receipt?.status === RECEIPT_DEBT_STATUS.COMPLETED
+      ? returnedToday
+      : receipt?.status !== RECEIPT_DEBT_STATUS.CANCELLED;
+
     presentActionSheet({
       header: "Tùy chọn",
       buttons: [
@@ -270,6 +279,10 @@ const ReceiptDebtDetail: React.FC = () => {
           handler: () => {
             setIsPaymentModalOpen(true);
           },
+        }] : []),
+        ...(receipt && canAddPeriod ? [{
+          text: "Thêm đợt",
+          handler: () => history.push(`/tabs/debt/period/${id}`),
         }] : []),
         {
           text: "Chỉnh sửa",
