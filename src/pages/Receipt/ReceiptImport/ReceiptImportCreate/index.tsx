@@ -1,3 +1,5 @@
+import { getImportItemAmount, getImportTotalQuantity, isValidImportItem } from "@/helpers/receipt-import-pricing";
+import { roundDocumentQuantity } from "@/helpers/document-quantity";
 import React, { useMemo, useRef, useState } from "react";
 import {
   IonContent,
@@ -101,8 +103,8 @@ const ReceiptImportCreate: React.FC = () => {
             item.id === product.id
               ? {
                 ...item,
-                quantity: item.quantity + 1,
-                totalPrice: (item.quantity + 1) * item.costPrice,
+                quantity: roundDocumentQuantity(item.quantity + 1),
+                totalPrice: getImportItemAmount({ ...item, quantity: roundDocumentQuantity(item.quantity + 1) }),
               }
               : item
           )
@@ -205,15 +207,11 @@ const ReceiptImportCreate: React.FC = () => {
 
   const totalAmount = useMemo(() => {
     return receiptItems.reduce((total, row) => {
-      return total + row.totalPrice;
+      return total + getImportItemAmount(row);
     }, 0);
   }, [receiptItems]);
 
-  const quantity = useMemo(() => {
-    return receiptItems.reduce((total, row) => {
-      return total + row.quantity;
-    }, 0);
-  }, [receiptItems]);
+  const quantity = useMemo(() => getImportTotalQuantity(receiptItems), [receiptItems]);
 
   const clearErrors = (key: string) => {
     setErrors((prev) => ({
@@ -269,6 +267,10 @@ const ReceiptImportCreate: React.FC = () => {
 
   const handleSubmit = async (type: "draft" | "active") => {
     if (isSubmittingRef.current) return;
+    if (receiptItems.some((item) => !isValidImportItem(item))) {
+      await presentToast({ message: "Kiểm tra số lượng nhập, số lượng tặng và chiết khấu (tối đa 3 số lẻ).", duration: 2500, color: "danger" });
+      return;
+    }
     isSubmittingRef.current = true;
     setSubmittingType(type);
 
@@ -278,8 +280,9 @@ const ReceiptImportCreate: React.FC = () => {
         productCode: item.productCode,
         productName: item.productName,
         quantity: item.quantity,
-        costPrice: item.totalPrice,
+        costPrice: item.costPrice,
         discount: item.discount,
+        metadata: item.metadata,
       };
     });
 
@@ -457,7 +460,7 @@ const ReceiptImportCreate: React.FC = () => {
               <div className="flex flex-col">
                 {receiptItems.map((item, index) => (
               <ReceiptItem
-                key={index}
+                key={item.id}
                 {...item}
                 quantity={item.quantity} // Pass quantity prop
                 onRowChange={(data) => {

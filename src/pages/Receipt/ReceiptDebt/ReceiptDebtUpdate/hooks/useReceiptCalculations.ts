@@ -1,3 +1,5 @@
+import { remainingReceiptQuantity } from "@/helpers/receipt-remaining-items";
+import { roundDocumentQuantity } from "@/helpers/document-quantity";
 import { useMemo } from "react";
 import {
   ICalculationResults,
@@ -35,12 +37,7 @@ export const useReceiptCalculations = (
       let periodAmount = 0;
 
       periodItems.forEach((item) => {
-        // Calculate effective quantity excluding returned items
-        const returnedQty = item.returnedQuantity || 0;
-        const effectiveQuantity = Math.max(
-          0,
-          (item.quantity || 0) - returnedQty,
-        );
+        const effectiveQuantity = remainingReceiptQuantity(item);
         const itemCostPrice = item.costPrice || 0;
         const itemTotal = effectiveQuantity * itemCostPrice;
 
@@ -48,6 +45,8 @@ export const useReceiptCalculations = (
         periodAmount += itemTotal;
       });
 
+      periodAmount = Math.round(periodAmount);
+      periodQuantity = roundDocumentQuantity(periodQuantity);
       const discountAmount = periods[periodDate]?.discountAmount || 0;
       const vatAmount = periods[periodDate]?.vatAmount || 0;
       const adjustmentAmount = periods[periodDate]?.adjustmentAmount || 0;
@@ -68,7 +67,7 @@ export const useReceiptCalculations = (
     });
 
     return {
-      totalQuantity,
+      totalQuantity: roundDocumentQuantity(totalQuantity),
       totalAmount: Math.max(0, grandTotal),
       totalDiscountAmount,
       totalVatAmount,

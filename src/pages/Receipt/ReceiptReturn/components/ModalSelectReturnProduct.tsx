@@ -1,3 +1,4 @@
+import { remainingReceiptQuantity } from "@/helpers/receipt-remaining-items";
 import { FC, useState, useMemo } from "react";
 import {
   IonList,
@@ -60,12 +61,12 @@ const ModalSelectReturnProduct: FC<Props> = ({
         code: product.code,
         productCode: getNumberFromStringOrThrow(product.code),
         productName: product.productName,
-        quantity: Math.max(0, product.quantity - (product.returnedQuantity || 0)),
+        quantity: remainingReceiptQuantity(product),
         costPrice: product.price,
         vatRate: product.vatRate,
-        originalQuantity: Math.max(0, product.quantity - (product.returnedQuantity || 0)),
+        originalQuantity: remainingReceiptQuantity(product),
         metadata: {
-          returnedQuantity: Math.max(0, product.quantity - (product.returnedQuantity || 0)),
+          returnedQuantity: remainingReceiptQuantity(product),
           periodId: product.periodId,
         },
       };
@@ -107,7 +108,7 @@ const ModalSelectReturnProduct: FC<Props> = ({
     const uniqueId = product.periodId ? `${product.id}_${product.periodId}` : product.id;
     const isSelected = selectedProducts.has(uniqueId);
     const returnedQty = product.returnedQuantity || 0;
-    const returnableQty = Math.max(0, product.quantity - returnedQty);
+    const returnableQty = remainingReceiptQuantity(product);
     const isDisabled = returnableQty <= 0;
 
     return (

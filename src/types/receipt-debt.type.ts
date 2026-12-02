@@ -24,6 +24,7 @@ export interface IReceiptItemPeriod {
   id: string;
   receiptId: string;
   receiptPeriodId: string;
+  sourceReceiptReturnId?: string | null;
   productId: string;
   productCode: number;
   code: string;

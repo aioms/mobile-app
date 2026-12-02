@@ -1,3 +1,4 @@
+import { MIN_DOCUMENT_QUANTITY } from "@/helpers/document-quantity";
 import { useMemo, useRef, useState } from "react";
 import { useIonToast, useIonViewWillEnter } from "@ionic/react";
 import { useHistory, useLocation } from "react-router-dom";
@@ -163,10 +164,10 @@ export default function useReceiptReturnForm() {
         if (item.id !== id) return item;
         const numericValue = Number.isFinite(value) ? value : 0;
         if (field === "quantity") {
-          const maxQuantity = Math.max(1, Number(item.inventory || 0));
+          const maxQuantity = Math.max(MIN_DOCUMENT_QUANTITY, Number(item.inventory || 0));
           return {
             ...item,
-            quantity: Math.min(maxQuantity, Math.max(1, numericValue)),
+            quantity: Math.min(maxQuantity, Math.max(MIN_DOCUMENT_QUANTITY, numericValue)),
           };
         }
         if (field === "vatRate") {

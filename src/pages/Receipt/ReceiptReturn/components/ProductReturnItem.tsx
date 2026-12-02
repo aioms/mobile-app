@@ -1,3 +1,4 @@
+import { MIN_DOCUMENT_QUANTITY, parseDocumentQuantity, roundDocumentQuantity } from "@/helpers/document-quantity";
 import { FC, useState, useEffect } from "react";
 import { Trash2, Plus, Minus } from "lucide-react";
 import { formatCurrency, formatProductCode } from "@/helpers/formatters";
@@ -30,7 +31,7 @@ const ProductReturnItem: FC<Props> = ({
   const [quantityError, setQuantityError] = useState<string>("");
 
   const maxQuantity = originalQuantity || 9999;
-  const minQuantity = 1;
+  const minQuantity = MIN_DOCUMENT_QUANTITY;
 
   const validateQuantity = (value: number): { isValid: boolean; error?: string } => {
     if (isNaN(value)) {
@@ -48,12 +49,12 @@ const ProductReturnItem: FC<Props> = ({
     return { isValid: true };
   };
 
-  const updateQuantity = (value: number) => {
+  const updateQuantity = (value: number, input = value.toString()) => {
     const validation = validateQuantity(value);
 
     if (validation.isValid) {
       setNewQuantity(value);
-      setQuantityInputValue(value.toString());
+      setQuantityInputValue(input);
       setQuantityError("");
     } else {
       setQuantityError(validation.error || "");
@@ -62,25 +63,25 @@ const ProductReturnItem: FC<Props> = ({
 
   const handleQuantityInputChange = (value: string) => {
     setQuantityInputValue(value);
-    const numericValue = parseInt(value, 10);
+    const numericValue = parseDocumentQuantity(value);
 
     if (value === "" || isNaN(numericValue)) {
       setQuantityError("Vui lòng nhập số hợp lệ");
       return;
     }
 
-    updateQuantity(numericValue);
+    updateQuantity(numericValue, value);
   };
 
   const handleQuantityInputBlur = () => {
-    if (quantityInputValue === "" || isNaN(parseInt(quantityInputValue, 10))) {
+    if (quantityInputValue === "" || isNaN(parseDocumentQuantity(quantityInputValue))) {
       setQuantityInputValue(newQuantity.toString());
       setQuantityError("");
     }
   };
 
   const handleQuantityStep = (delta: number) => {
-    const next = newQuantity + delta;
+    const next = Math.min(maxQuantity, Math.max(minQuantity, roundDocumentQuantity(newQuantity + delta)));
     if (next >= minQuantity && next <= maxQuantity) {
       updateQuantity(next);
     }
@@ -163,8 +164,7 @@ const ProductReturnItem: FC<Props> = ({
               <Minus className="w-3.5 h-3.5" />
             </button>
             <input
-              type="number"
-              inputMode="numeric"
+              type="text" inputMode="decimal"
               value={quantityInputValue}
               onChange={(e) => handleQuantityInputChange(e.target.value)}
               onBlur={handleQuantityInputBlur}

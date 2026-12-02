@@ -65,7 +65,7 @@ const ModalSelectExchangeProduct: FC<Props> = ({
       } else {
         next.set(product.id, {
           ...product,
-          quantity: 1,
+          quantity: Math.min(1, product.inventory || 1),
           unitPrice: product.sellingPrice,
           vatRate: 0,
         });

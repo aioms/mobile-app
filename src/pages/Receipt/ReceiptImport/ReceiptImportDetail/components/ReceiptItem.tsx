@@ -1,3 +1,6 @@
+import { parseDocumentQuantity } from "@/helpers/document-quantity";
+import { getImportGiftQuantity, getImportItemAmount } from "@/helpers/receipt-import-pricing";
+import ImportGiftFields, { type ImportGiftMode } from "../../../components/ImportGiftFields";
 import { FC, useEffect, useMemo, useState } from "react";
 import { IonIcon, IonSpinner, useIonToast } from "@ionic/react";
 
@@ -53,7 +56,12 @@ const ReceiptItem: FC<Props> = (
     const [regularCostPrice, setRegularCostPrice] = useState<number>(costPrice);
     const [newDiscount, setNewDiscount] = useState<number>(discount);
     const [discountPercentInput, setDiscountPercentInput] = useState(String(discount));
-    const [isGift, setIsGift] = useState<boolean>(metadata?.isGift === true);
+    const [giftMode, setGiftMode] = useState<ImportGiftMode>(
+      metadata?.isGift === true ? "whole" : Number(metadata?.giftQuantity) > 0 ? "bonus" : "none"
+    );
+    const [giftInput, setGiftInput] = useState(String(metadata?.giftQuantity || 1));
+    const isGift = giftMode === "whole";
+    const giftQuantity = giftMode === "bonus" ? getImportGiftQuantity(giftInput) : 0;
 
     const [isEditingQty, setIsEditingQty] = useState<boolean>(false);
     const [editQuantity, setEditQuantity] = useState<string>(quantity.toString());
@@ -81,8 +89,9 @@ const ReceiptItem: FC<Props> = (
       }
     };
 
-    const handleGiftChange = (checked: boolean) => {
-      setIsGift(checked);
+    const handleGiftChange = (mode: ImportGiftMode) => {
+      const checked = mode === "whole";
+      setGiftMode(mode);
       setNewCostPrice(checked ? 0 : regularCostPrice);
       setformattedCostPrice(
         formatCurrencyWithoutSymbol(checked ? 0 : regularCostPrice),
@@ -119,7 +128,7 @@ const ReceiptItem: FC<Props> = (
         setNewDiscount(0);
         return;
       }
-      const value = Number(normalizedInput);
+      const value = parseDocumentQuantity(normalizedInput);
       setNewDiscount(value);
       const decimalPlaces = normalizedInput.split(".")[1]?.length || 0;
       if (!Number.isFinite(value) || value < 0 || value > 100) {
@@ -165,7 +174,7 @@ const ReceiptItem: FC<Props> = (
     };
 
     const saveEditQuantity = async () => {
-      const newQty = parseInt(editQuantity, 10);
+      const newQty = parseDocumentQuantity(editQuantity);
       if (isNaN(newQty) || newQty <= 0) {
         await presentToast({
           message: "Số lượng phải là số dương",
@@ -196,12 +205,10 @@ const ReceiptItem: FC<Props> = (
           color: "success",
         });
 
-        const discountPerUnit = discountMode === DiscountType.PERCENTAGE
-          ? newCostPrice * newDiscount / 100
-          : newDiscount;
-        const updatedTotalPrice = isGift
-          ? 0
-          : newQty * Math.max(0, newCostPrice - discountPerUnit);
+        const updatedTotalPrice = getImportItemAmount({
+          quantity: newQty, costPrice: newCostPrice, discount: newDiscount,
+          discountType: discountMode, metadata: { isGift },
+        });
 
         onRowChange?.({
           id,
@@ -215,7 +222,7 @@ const ReceiptItem: FC<Props> = (
           costPrice: newCostPrice,
           discount: newDiscount,
           discountType: discountMode,
-          metadata: { ...metadata, isGift },
+          metadata: { ...metadata, isGift, giftQuantity },
           totalPrice: updatedTotalPrice,
         });
 
@@ -232,23 +239,10 @@ const ReceiptItem: FC<Props> = (
       }
     };
 
-    const totalPrice = useMemo(() => {
-      if (typeof quantity === "number" && typeof newCostPrice === "number") {
-        let discountAmount = 0;
-
-        if (discountMode === DiscountType.PERCENTAGE) {
-          // Percentage discount: discount is a percentage value (0-100)
-          discountAmount = (newDiscount / 100) * newCostPrice;
-        } else {
-          // Fixed discount: discount is an absolute amount
-          discountAmount = newDiscount;
-        }
-
-        const priceAfterDiscount = newCostPrice - discountAmount;
-        return isGift ? 0 : Math.round(quantity * priceAfterDiscount);
-      }
-      return 0;
-    }, [quantity, newCostPrice, newDiscount, discountMode, isGift]);
+    const totalPrice = useMemo(() => getImportItemAmount({
+      quantity, costPrice: newCostPrice, discount: newDiscount,
+      discountType: discountMode, metadata: { isGift },
+    }), [quantity, newCostPrice, newDiscount, discountMode, isGift]);
 
     useEffect(() => {
       if (typeof newCostPrice !== "number" || typeof newDiscount !== "number" || typeof quantity !== "number") {
@@ -267,10 +261,10 @@ const ReceiptItem: FC<Props> = (
         costPrice: newCostPrice,
         discount: newDiscount,
         discountType: discountMode,
-        metadata: { ...metadata, isGift },
+        metadata: { ...metadata, isGift, giftQuantity },
         totalPrice,
       });
-    }, [newCostPrice, newDiscount, quantity, discountMode, isGift]);
+    }, [newCostPrice, newDiscount, quantity, discountMode, isGift, giftQuantity]);
 
     return (
       <div className="p-4 bg-white border-b border-gray-100 last:border-b-0 space-y-3">
@@ -309,20 +303,12 @@ const ReceiptItem: FC<Props> = (
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 mt-2">
-            <label className="col-span-2 flex min-h-11 items-center gap-2 text-sm font-medium text-gray-700">
-              <input
-                type="checkbox"
-                checked={isGift}
-                onChange={(event) => handleGiftChange(event.target.checked)}
-                disabled={disabled}
-                className="h-4 w-4 accent-blue-600"
-              />
-              Sản phẩm tặng/khuyến mãi (giá nhập 0)
-            </label>
+            <ImportGiftFields mode={giftMode} quantity={giftInput} onModeChange={handleGiftChange} onQuantityChange={setGiftInput} />
             <div>
               <label className="text-xs font-medium text-gray-700 mb-1 block">Giá nhập</label>
               <input
                 type="text"
+                aria-label="Giá nhập"
                 value={formattedCostPrice}
                 onChange={(e) => handleCostPriceChange(e.target.value)}
                 className="w-full bg-gray-50 border border-gray-200 rounded-lg h-9 px-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-white transition-colors"
@@ -354,6 +340,7 @@ const ReceiptItem: FC<Props> = (
                   <input
                     type="text"
                     inputMode="decimal"
+                    aria-label="Chiết khấu (%)"
                     value={discountPercentInput}
                     onChange={(e) => handleDiscountPercentChange(e.target.value)}
                     className={`w-full bg-gray-50 border ${discountError ? 'border-red-500' : 'border-gray-200'} rounded-lg h-9 pl-3 pr-6 text-sm focus:outline-none focus:border-blue-500 focus:bg-white transition-colors`}
@@ -385,7 +372,7 @@ const ReceiptItem: FC<Props> = (
             <span className="text-xs font-medium text-gray-600">SL:</span>
             {!isEditingQty ? (
               <div className="flex items-center gap-1">
-                <span className="font-semibold text-sm text-gray-900">{quantity}</span>
+                <span className="font-semibold text-sm text-gray-900">{quantity}{giftQuantity > 0 && ` + ${giftQuantity} tặng`}</span>
                 {!disabled && (
                   <button
                     className="p-1 -m-1 text-gray-400 hover:text-blue-500 transition-colors"
@@ -404,7 +391,9 @@ const ReceiptItem: FC<Props> = (
             ) : (
               <div className="flex items-center gap-1">
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
+                  aria-label="Số lượng nhập"
                   value={editQuantity}
                   min={1}
                   onChange={(e) => setEditQuantity(e.target.value)}
