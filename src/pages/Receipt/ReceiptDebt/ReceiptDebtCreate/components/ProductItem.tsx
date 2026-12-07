@@ -1,3 +1,4 @@
+import { MIN_DOCUMENT_QUANTITY, parseDocumentQuantity, roundDocumentQuantity } from "@/helpers/document-quantity";
 import { FC, memo, useState, useEffect } from "react";
 import { IonInput, IonIcon, IonButton, IonCheckbox } from "@ionic/react";
 import { trashOutline } from "ionicons/icons";
@@ -47,7 +48,7 @@ const ProductItem: FC<Props> = memo(
 
     // Maximum quantity constraint based on inventory or reasonable limit
     const maxQuantity = isShipNow ? 9999 : (inventory ?? 9999);
-    const minQuantity = 1;
+    const minQuantity = MIN_DOCUMENT_QUANTITY;
 
     const validateQuantity = (value: number): { isValid: boolean; error?: string } => {
       if (isNaN(value)) {
@@ -62,12 +63,12 @@ const ProductItem: FC<Props> = memo(
       return { isValid: true };
     };
 
-    const updateQuantity = (value: number) => {
+    const updateQuantity = (value: number, input = value.toString()) => {
       const validation = validateQuantity(value);
 
       if (validation.isValid) {
         setNewQuantity(value);
-        setQuantityInputValue(value.toString());
+        setQuantityInputValue(input);
         setQuantityError("");
       } else {
         setQuantityError(validation.error || "");
@@ -77,19 +78,19 @@ const ProductItem: FC<Props> = memo(
     const handleQuantityInputChange = (value: string | null | undefined) => {
       if (value !== null && value !== undefined) {
         setQuantityInputValue(value);
-        const numericValue = parseInt(value, 10);
+        const numericValue = parseDocumentQuantity(value);
 
         if (value === "" || isNaN(numericValue)) {
           setQuantityError("Vui lòng nhập số hợp lệ");
           return;
         }
 
-        updateQuantity(numericValue);
+        updateQuantity(numericValue, value);
       }
     };
 
     const handleQuantityInputBlur = () => {
-      if (quantityInputValue === "" || isNaN(parseInt(quantityInputValue, 10))) {
+      if (quantityInputValue === "" || isNaN(parseDocumentQuantity(quantityInputValue))) {
         // Reset to current valid quantity
         setQuantityInputValue(newQuantity.toString());
         setQuantityError("");
@@ -99,7 +100,7 @@ const ProductItem: FC<Props> = memo(
     const handleQuantityInputKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === "Enter") {
         e.preventDefault();
-        const numericValue = parseInt(quantityInputValue, 10);
+        const numericValue = parseDocumentQuantity(quantityInputValue);
         if (!isNaN(numericValue)) {
           updateQuantity(numericValue);
         }
@@ -108,7 +109,7 @@ const ProductItem: FC<Props> = memo(
     };
 
     const handleQuantityChange = (value: number | null) => {
-      if (value !== null && value >= 1) {
+      if (value !== null && value >= minQuantity) {
         updateQuantity(value);
       }
     };
@@ -201,7 +202,7 @@ const ProductItem: FC<Props> = memo(
                 type="button"
                 className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center text-xl font-bold text-teal-600 active:bg-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 onClick={() =>
-                  handleQuantityChange(newQuantity > minQuantity ? newQuantity - 1 : minQuantity)
+                  handleQuantityChange(Math.max(minQuantity, roundDocumentQuantity(newQuantity - 1)))
                 }
                 style={{ border: "none" }}
                 disabled={newQuantity <= minQuantity}
@@ -210,7 +211,7 @@ const ProductItem: FC<Props> = memo(
                 –
               </button>
               <input
-                type="number"
+                type="text" inputMode="decimal"
                 value={quantityInputValue}
                 onChange={(e) => handleQuantityInputChange(e.target.value)}
                 onBlur={handleQuantityInputBlur}
@@ -226,7 +227,7 @@ const ProductItem: FC<Props> = memo(
               <button
                 type="button"
                 className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center text-xl font-bold text-teal-600 active:bg-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                onClick={() => handleQuantityChange(newQuantity + 1)}
+                onClick={() => handleQuantityChange(Math.min(maxQuantity, roundDocumentQuantity(newQuantity + 1)))}
                 style={{ border: "none" }}
                 disabled={newQuantity >= maxQuantity}
                 aria-label="Tăng số lượng"

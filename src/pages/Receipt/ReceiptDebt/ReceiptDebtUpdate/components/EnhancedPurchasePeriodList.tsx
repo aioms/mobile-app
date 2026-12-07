@@ -55,7 +55,7 @@ const EnhancedPurchasePeriodList: React.FC<IEnhancedPurchasePeriodListProps> = (
   );
 
   // Get all items as a flat array for counting
-  const allItems = Object.values(items).flat();
+  const allItems = Object.values(items).flatMap(activeReceiptItems);
 
   // Check if editing is disabled based on receipt status
   const isEditingDisabled =
@@ -220,7 +220,7 @@ const EnhancedPurchasePeriodList: React.FC<IEnhancedPurchasePeriodListProps> = (
     });
   };
 
-  if (allItems.length === 0) {
+  if (sortedDates.length === 0) {
     return (
       <div className="bg-white rounded-lg shadow-sm overflow-hidden mt-3">
         <h2 className="text-xl font-bold text-foreground mt-2 px-4 pt-4">

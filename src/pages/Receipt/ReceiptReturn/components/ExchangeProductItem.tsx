@@ -1,3 +1,4 @@
+import { MIN_DOCUMENT_QUANTITY, parseDocumentQuantity, roundDocumentQuantity } from "@/helpers/document-quantity";
 import { FC, useState, useEffect } from "react";
 import { Trash2, Plus, Minus } from "lucide-react";
 
@@ -52,28 +53,27 @@ const ExchangeProductItem: FC<Props> = ({ product, onChange, onRemove, preserveV
     setVatInput((product.vatRate ?? 0).toString());
   }, [product.vatRate]);
 
-  const maxQuantity = Math.max(1, Number(product.inventory || 0));
+  const maxQuantity = Math.max(MIN_DOCUMENT_QUANTITY, Number(product.inventory || 0));
   const isExceedingStock = product.quantity > Number(product.inventory || 0);
 
   const handleQuantityStep = (delta: number) => {
-    const next = Math.min(maxQuantity, Math.max(1, product.quantity + delta));
+    const next = Math.min(maxQuantity, Math.max(MIN_DOCUMENT_QUANTITY, roundDocumentQuantity(product.quantity + delta)));
     onChange(product.id, "quantity", next);
   };
 
   const handleQuantityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setQuantityInput(val);
-    const num = parseInt(val, 10);
-    if (!isNaN(num) && num >= 1) {
+    const num = parseDocumentQuantity(val);
+    if (!isNaN(num) && num >= MIN_DOCUMENT_QUANTITY) {
       onChange(product.id, "quantity", Math.min(maxQuantity, num));
     }
   };
 
   const handleQuantityBlur = () => {
-    const num = parseInt(quantityInput, 10);
-    if (isNaN(num) || num < 1) {
-      onChange(product.id, "quantity", 1);
-      setQuantityInput("1");
+    const num = parseDocumentQuantity(quantityInput);
+    if (isNaN(num) || num <= 0) {
+      setQuantityInput(product.quantity.toString());
     } else if (num > maxQuantity) {
       onChange(product.id, "quantity", maxQuantity);
       setQuantityInput(maxQuantity.toString());
@@ -188,19 +188,19 @@ const ExchangeProductItem: FC<Props> = ({ product, onChange, onRemove, preserveV
             <button
               type="button"
               onClick={() => handleQuantityStep(-1)}
-              disabled={product.quantity <= 1}
+              disabled={product.quantity <= MIN_DOCUMENT_QUANTITY}
               className="w-8 h-full rounded-md bg-white shadow-2xs hover:bg-gray-100 active:bg-gray-200 flex items-center justify-center text-gray-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
               aria-label="Giảm số lượng"
             >
               <Minus className="w-3.5 h-3.5" />
             </button>
             <input
-              type="number"
-              inputMode="numeric"
+              type="text"
+              inputMode="decimal"
               value={quantityInput}
               onChange={handleQuantityChange}
               onBlur={handleQuantityBlur}
-              min={1}
+              min={MIN_DOCUMENT_QUANTITY}
               max={maxQuantity}
               className="flex-1 w-0 h-full text-center text-sm font-semibold text-gray-900 bg-transparent focus:outline-none"
               data-cy="exchange-quantity"

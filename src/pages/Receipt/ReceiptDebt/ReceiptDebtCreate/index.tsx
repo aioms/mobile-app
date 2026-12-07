@@ -107,9 +107,9 @@ const ReceiptDebtCreate: React.FC = () => {
   };
 
   const totalAmount = useMemo(() => {
-    const subtotal = productItems.reduce((total, product) => {
+    const subtotal = Math.round(productItems.reduce((total, product) => {
       return total + product.sellingPrice * product.quantity;
-    }, 0);
+    }, 0));
     return Math.max(0, subtotal - parseCurrencyInput(formData.discountAmount)) +
       parseCurrencyInput(formData.vatAmount);
   }, [productItems, formData.discountAmount, formData.vatAmount]);
@@ -143,10 +143,10 @@ const ReceiptDebtCreate: React.FC = () => {
       newErrors.productItems = "Vui lòng chọn ít nhất 1 sản phẩm";
     }
 
-    const subtotal = productItems.reduce(
+    const subtotal = Math.round(productItems.reduce(
       (total, product) => total + product.sellingPrice * product.quantity,
       0,
-    );
+    ));
     if (parseCurrencyInput(formData.discountAmount) > subtotal) {
       newErrors.discountAmount = "Chiết khấu không được lớn hơn tổng tiền hàng";
     }

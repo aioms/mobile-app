@@ -1,3 +1,4 @@
+import { roundDocumentQuantity } from "@/helpers/document-quantity";
 import React, { useState, useMemo, useEffect } from "react";
 import { useHistory, useParams, useLocation } from "react-router-dom";
 import { Dialog } from "@capacitor/dialog";
@@ -15,6 +16,7 @@ import {
   IonIcon,
   IonTextarea,
   useIonToast,
+  useIonViewWillEnter,
   IonRefresher,
   IonRefresherContent,
   IonChip,
@@ -24,7 +26,7 @@ import {
 import { RefresherEventDetail } from "@ionic/core";
 import { checkmarkCircleOutline, printOutline } from "ionicons/icons";
 
-import { getDate } from "@/helpers/date";
+import { getBusinessDateKey, getDate } from "@/helpers/date";
 import { formatCurrency, formatCurrencyInput, parseCurrencyInput } from "@/helpers/formatters";
 import { getStatusLabel, getStatusColor, TReceiptDebtStatus, TReceiptDebtType } from "@/common/constants/receipt-debt.constant";
 import { IReceiptItemPeriod } from "@/types/receipt-debt.type";
@@ -179,7 +181,7 @@ const ReceiptDebtPeriod: React.FC<{}> = () => {
         note,
       });
 
-      const currentDateKey = getDate(new Date()).format("YYYY-MM-DD");
+      const currentDateKey = getBusinessDateKey();
       const existingDiscount = response.periods?.[currentDateKey]?.discountAmount || 0;
       const existingVat = response.periods?.[currentDateKey]?.vatAmount || 0;
       setPeriodAdjustment(response.periods?.[currentDateKey]?.adjustmentAmount || 0);
@@ -195,8 +197,8 @@ const ReceiptDebtPeriod: React.FC<{}> = () => {
     });
   };
 
-  useEffect(() => {
-    id && fetchReceiptDebtDetails();
+  useIonViewWillEnter(() => {
+    if (id) void fetchReceiptDebtDetails();
   }, [id]);
 
   // New useEffect to handle barcode parameter
@@ -300,7 +302,7 @@ const ReceiptDebtPeriod: React.FC<{}> = () => {
     // }
 
     const currentDate = new Date().toISOString();
-    const dateKey = getDate(currentDate).format("YYYY-MM-DD");
+    const dateKey = getBusinessDateKey();
 
     setProductItems((prev) => {
       const updated = { ...prev };
@@ -312,7 +314,7 @@ const ReceiptDebtPeriod: React.FC<{}> = () => {
 
       // Check if product already exists in current period
       const existingProductIndex = updated[dateKey].findIndex(
-        (item) => item.productId === product.id
+        (item) => item.productId === product.id && !item.sourceReceiptReturnId
       );
 
       if (existingProductIndex !== -1) {
@@ -333,12 +335,12 @@ const ReceiptDebtPeriod: React.FC<{}> = () => {
             return {
               ...item,
               id: newId,
-              quantity: item.quantity + 1,
+              quantity: roundDocumentQuantity(item.quantity + 1),
               originalQuantity,
               // Ensure these fields are set (they may be missing from existing items)
               costPrice: item.costPrice ?? product.costPrice,
               sellingPrice: item.returnedQuantity ? item.costPrice : item.sellingPrice ?? product.sellingPrice,
-              inventory: item.inventory ?? product.inventory ?? 0,
+              inventory: product.inventory ?? item.inventory ?? 0,
               discount: item.discount ?? 0,
               // Update shipNow based on current inventory if not already set
               shipNow: item.shipNow ?? ((product.inventory ?? 0) <= 0),
@@ -387,7 +389,7 @@ const ReceiptDebtPeriod: React.FC<{}> = () => {
     itemId: string,
     newQuantity: number
   ) => {
-    const currentDateKey = getDate(new Date()).format("YYYY-MM-DD");
+    const currentDateKey = getBusinessDateKey();
 
     // Only allow changes to current date items
     if (dateKey !== currentDateKey) {
@@ -476,7 +478,7 @@ const ReceiptDebtPeriod: React.FC<{}> = () => {
     itemId: string,
     newPrice: number
   ) => {
-    const currentDateKey = getDate(new Date()).format("YYYY-MM-DD");
+    const currentDateKey = getBusinessDateKey();
 
     // Only allow changes to current date items
     if (dateKey !== currentDateKey) {
@@ -537,7 +539,7 @@ const ReceiptDebtPeriod: React.FC<{}> = () => {
 
   // Function to remove product (only for current date items)
   const handleRemoveProduct = (dateKey: string, itemId: string) => {
-    const currentDateKey = getDate(new Date()).format("YYYY-MM-DD");
+    const currentDateKey = getBusinessDateKey();
 
     // Only allow removal of current date items
     if (dateKey !== currentDateKey) {
@@ -660,8 +662,7 @@ const ReceiptDebtPeriod: React.FC<{}> = () => {
 
   // Enhanced total amount calculation with precise financial standards
   const totalAmount = useMemo(() => {
-    const currentDate = new Date().toISOString();
-    const currentDateKey = getDate(currentDate).format("YYYY-MM-DD");
+    const currentDateKey = getBusinessDateKey();
 
     // Only get items from current period that have been edited or added (temp_ prefix)
     const currentPeriodItems = productItems[currentDateKey] || [];
@@ -669,9 +670,9 @@ const ReceiptDebtPeriod: React.FC<{}> = () => {
       item.id.startsWith("temp_")
     );
 
-    return editedOrAddedItems.reduce((total, product) => {
+    return Math.round(editedOrAddedItems.reduce((total, product) => {
       const originalQuantity = product.originalQuantity || 0;
-      const quantityDifference = product.quantity - originalQuantity;
+      const quantityDifference = roundDocumentQuantity(product.quantity - originalQuantity);
 
       /**
        * Use sellingPrice if available, otherwise fall back to costPrice
@@ -679,9 +680,8 @@ const ReceiptDebtPeriod: React.FC<{}> = () => {
       const price = product.sellingPrice ?? 0;
       const itemTotal = price * quantityDifference;
 
-      // Round to 2 decimal places for financial precision
-      return total + Math.round(itemTotal * 100) / 100;
-    }, 0);
+      return total + itemTotal;
+    }, 0));
   }, [productItems]);
 
   const vatAmount = useMemo(
@@ -737,8 +737,7 @@ const ReceiptDebtPeriod: React.FC<{}> = () => {
     }
 
     // Check if there are any edited or added items (with temp_ prefix)
-    const currentDate = new Date().toISOString();
-    const currentDateKey = getDate(currentDate).format("YYYY-MM-DD");
+    const currentDateKey = getBusinessDateKey();
     const currentPeriodItems = productItems[currentDateKey] || [];
     const editedOrAddedItems = currentPeriodItems.filter((item) =>
       item.id.startsWith("temp_")
@@ -780,8 +779,7 @@ const ReceiptDebtPeriod: React.FC<{}> = () => {
     await withLoading(async () => {
       try {
         // Get current date key to filter only new period items
-        const currentDate = new Date().toISOString();
-        const currentDateKey = getDate(currentDate).format("YYYY-MM-DD");
+        const currentDateKey = getBusinessDateKey();
 
         // Only get items from current period that were edited or added (have temp_ IDs)
         const currentPeriodItems = productItems[currentDateKey] || [];
