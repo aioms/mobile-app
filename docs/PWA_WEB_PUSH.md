@@ -45,8 +45,10 @@ sequenceDiagram
   B->>API: POST /push/subscriptions { endpoint, keys, userAgent }
   API->>DB: upsert push_subscriptions
 
-  Note over API: business event (new order / stock out)
-  API->>DB: insert notifications row
+  Note over API: business event (stock out, reminders)
+  API->>DB: insert notifications + notification_deliveries (outbox) in one tx
+  Note over API: QStash POST /api/v1/jobs/notifications/deliver, every minute
+  API->>DB: drain pending notification_deliveries
   API->>P: webpush.sendNotification(subscription, payload)
   P->>SW: push event
   SW->>SW: showNotification(title, body)
@@ -56,8 +58,15 @@ sequenceDiagram
 Payload contract (`PushService`):
 
 ```json
-{ "title": "Đơn hàng mới #DH001", "body": "Đơn hàng giá trị 500.000đ vừa được tạo", "url": "/tabs/orders/detail/<id>", "tag": "order" }
+{ "title": "Cảnh báo hết hàng", "body": "Sản phẩm \"A\" đã hết hàng trong kho", "url": "/tabs/products/detail/<id>", "tag": "<notification id>" }
 ```
+
+Creating an order or ĐMSG order no longer produces a notification or push.
+
+**Delivery requires the QStash worker.** Push is never sent inline: rows wait in
+`notification_deliveries` until the signed job `POST /api/v1/jobs/notifications/deliver`
+runs (schedule `* * * * *`). Without that schedule the in-app inbox fills up but no
+device receives a push. See `be-service/docs/business/reminders-and-dmsg-documents.md`.
 
 `url` is derived from `notification.meta.referenceType` by
 `notification-link.util.ts`, so the service worker can deep-link without knowing
