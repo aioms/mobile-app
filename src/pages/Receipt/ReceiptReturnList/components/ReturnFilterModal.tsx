@@ -116,8 +116,11 @@ const ReturnFilterModal: React.FC<ReturnFilterModalProps> = ({
                   </span>
                   <DatePicker
                     value={filters.startDate}
-                    onChange={(val) =>
-                      setFilters((prev) => ({ ...prev, startDate: val }))
+                    onChange={(event) =>
+                      setFilters((prev) => ({
+                        ...prev,
+                        startDate: (event.detail.value as string) || "",
+                      }))
                     }
                     presentation="date"
                     emptyText="Chọn ngày"
@@ -130,8 +133,11 @@ const ReturnFilterModal: React.FC<ReturnFilterModalProps> = ({
                   </span>
                   <DatePicker
                     value={filters.endDate}
-                    onChange={(val) =>
-                      setFilters((prev) => ({ ...prev, endDate: val }))
+                    onChange={(event) =>
+                      setFilters((prev) => ({
+                        ...prev,
+                        endDate: (event.detail.value as string) || "",
+                      }))
                     }
                     presentation="date"
                     emptyText="Chọn ngày"
