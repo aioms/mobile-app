@@ -1,75 +1,119 @@
-# Design System: AIOM Mobile App
-**Project:** AIOM System - Mobile App
+# AIOM Mobile UI/UX Design Guide
 
-This document serves as the source of truth for the UI/UX design language of the AIOM Mobile App. All AI agents must strictly follow these instructions when creating or refactoring screens, especially list and form pages, to ensure cross-screen consistency.
+**Scope:** React, Ionic, Capacitor mobile app and PWA.
 
-## 1. Visual Theme & Atmosphere
-The application uses a clean, data-dense but breathable UI designed for operational efficiency in retail and inventory management. The aesthetic is utilitarian yet modern, prioritizing readability, clear hierarchy, and quick actions via floating action buttons (FABs) and integrated scanners.
+**Purpose:** Describe the UI patterns and visual language present in the app, and guide new or refactored screens toward consistent, usable interfaces.
 
-## 2. Color Palette & Roles
+## 1. Product and interaction principles
 
-*   **Primary Blue** (`bg-blue-600` / `#2563EB`): Used for primary actions, floating action buttons, active states, and emphasis text (like total inventory counts).
-*   **Secondary/Muted** (`text-gray-500` / `#6B7280`): Used for secondary text, labels, placeholder text, and inactive icons.
-*   **Destructive Red** (`text-red-500` / `#EF4444`): Used for negative values (like debt amounts), delete actions, and error states.
-*   **Background - Lists** (`bg-gray-50` / `#F9FAFB`): The universal background color for screens that contain lists of cards. It provides a subtle contrast so the white cards pop.
-*   **Background - Cards** (`bg-white` / `#FFFFFF`): The background color for surface-level elements like AppCards, Search Bars, and bottom sheets.
-*   **Text Primary** (`text-gray-900` / `#111827`): Used for titles, primary values, and essential list item text.
+- Optimize for quick, reliable daily work: scanning, searching, checking quantities, handling orders, receipts, and money.
+- Put the most useful information and next action near the top. Keep dense business data scannable with clear labels, alignment, and grouping.
+- Prefer familiar Vietnamese wording and concise action labels. Follow nearby screens for domain terms and status names.
+- Build for narrow phone screens first. Keep primary actions reachable, avoid horizontal overflow, and account for the keyboard, safe areas, bottom tabs, and floating controls.
+- Use Ionic components for platform-aware navigation, dialogs, inputs, and native interactions; use Tailwind utilities and existing UI components for app styling.
 
-## 3. Typography Rules
-*   **Headers:** `font-bold` and `text-lg` or `text-xl`. Used for page titles and major statistical values (e.g., total count).
-*   **Sub-headers:** `font-medium` and `text-md`. Used for section dividers and card titles.
-*   **Body Text:** `text-sm` (often with `text-gray-900`). Used for standard data points.
-*   **Labels/Hints:** `text-xs` (often with `text-gray-500`). Used for small labels like "Tổng số phiếu thu" or date formats.
+## 2. Existing visual language
 
-## 4. Component Stylings & Usage
+The app uses a light, neutral interface with blue as its main action and selection color. Screens combine Ionic's platform styling with Tailwind utility classes; layouts are not fully uniform, so match the closest current screen and shared component rather than imposing one template everywhere.
 
-### 4.1 Layout Wrapper (The Gold Standard)
-All list screens must use the following structural pattern to ensure consistent padding and avoid layout offsets:
+### Colors and meaning
 
-```tsx
-<IonPage>
-  <IonHeader className="ion-no-border border-b border-gray-100">
-    {/* Toolbar Content */}
-  </IonHeader>
+| Role | Existing treatment | Use |
+| --- | --- | --- |
+| Primary/action | Ionic `primary`; Tailwind `blue-600` (`#2563EB`) | Main actions, selected controls, links, emphasis |
+| Primary soft | `blue-50`, `blue-100`, `blue-700` | Selected filters, supporting highlights, soft badges |
+| Main text | `gray-900` (`#111827`) | Titles, values, important content |
+| Supporting text | `gray-500` (`#6B7280`) | Hints, labels, secondary metadata |
+| Surface | `white` | Cards, sheets, input groups |
+| Neutral canvas | `gray-50` (`#F9FAFB`) and Ionic platform backgrounds | Grouped list areas and secondary surfaces; choose per screen context |
+| Success | Ionic success; `green`/`emerald` tones | Completed states and positive outcomes |
+| Warning | Ionic warning; `amber` tones | Attention and pending conditions |
+| Destructive/error | Ionic danger; `red` tones | Destructive actions, errors, negative amounts |
 
-  {/* IMPORTANT: bg-gray-50 for list screens */}
-  <IonContent className="bg-gray-50">
-    <Refresher onRefresh={handleRefresh} />
+Use semantic Ionic colors (`primary`, `success`, `warning`, `danger`, `medium`) for Ionic controls and status meaning. Tailwind color utilities are common in custom cards and sections. Do not use color alone to communicate a status; include a label or icon.
 
-    {/* 1. Summary Card (Margin Top & Bottom, Horizontal Padding) */}
-    <AppCard className="mx-4 mt-4 mb-3">
-      {/* Content */}
-    </AppCard>
+Theme details live in `src/theme/variables.css`, `src/theme/tailwind.css`, and `tailwind.config.js`. Ionic sets platform-specific backgrounds (iOS and Material Design) and supports a dark palette. Existing custom Tailwind components are mostly light-themed; when changing a screen, preserve its current palette unless implementing dark-mode support consistently across its components.
 
-    {/* 2. Filter / Search Section (Horizontal Padding, Margin Bottom) */}
-    <div className="mx-4 mb-3">
-      <AppSearchBar />
-    </div>
+### Type and hierarchy
 
-    {/* 3. List Content Wrapper (Horizontal Padding, Bottom Padding for FAB) */}
-    <div className="px-4 pb-20">
-      <ListItems />
-      
-      {/* Load More Button */}
-      <div className="flex justify-center my-3">
-        <AppButton variant="pill">Xem thêm</AppButton>
-      </div>
-    </div>
-  </IonContent>
+- Page titles use Ionic `IonTitle`/toolbar conventions where the screen has a navigation header.
+- Use strong weight and larger text for page/section headings and key totals; keep labels and secondary metadata smaller and muted.
+- Common custom UI patterns use `text-sm` for body data, `text-xs` for labels, and `text-lg` for key card values. Treat these as observed defaults, not rigid limits.
+- Format currency and dates with existing helpers. Keep amounts visually aligned and make the unit or meaning clear.
 
-  {/* FAB (If applicable) */}
-  <AppFAB />
-</IonPage>
-```
+### Shape, borders, and elevation
 
-### 4.2 Layout Rules & Spacing (Crucial)
-*   **Avoid negative margins:** DO NOT use `-mx-4`, `-mt-4`, etc., to counteract `ion-padding`. Instead, remove `className="ion-padding"` from `<IonContent>` and apply `px-4` and `mx-4` precisely where needed as shown above.
-*   **Search/Filter Bar:** Always use the `<AppSearchBar>` component inside a `<div className="mx-4 mb-3">`. Do not build raw `<input>` wrappers for search unless absolutely necessary.
-*   **Summary Cards:** Always use the `<AppCard>` component for top-level statistics. Standard margin is `mx-4 mt-4 mb-3` if it's the first element, or `mx-4 mb-3` if placed below something else.
-*   **Load More Button:** Wrap the "Load More" (Xem thêm) button in `<div className="flex justify-center my-3">` and use `<AppButton variant="pill">`.
-*   **End of List Padding:** The main content wrapper must have `pb-20` (padding-bottom: 5rem) if there is an `AppFAB` or a Bottom Tab Bar on the page, to ensure the last list item isn't obscured.
+- Shared `AppCard` uses a white surface, `rounded-2xl`, subtle gray border and shadow, with built-in padding unless `noPadding` is set.
+- Custom cards commonly use `rounded-xl` or `rounded-2xl`, `border-gray-100`, and `shadow-sm`.
+- Use soft background fills for grouped controls and status chips. Keep shadows subtle; use borders and spacing to establish grouping before adding elevation.
 
-### 4.3 Specific Components
-*   **AppSearchBar:** Always pass `searchText`, `setSearchText`, `placeholder`, and `onFilterClick`. For the barcode scanner action, pass it via the `extraAction` prop as an `IonButton`.
-*   **AppCard:** Used for the summary blocks. Usually contains a grid with 2 columns `grid grid-cols-2 gap-4`, split by a border `border-l border-gray-100` on the second column.
-*   **Lists:** Use raw `div` or `<IonList className="space-y-2 bg-transparent">`. Cards inside the list should be rounded (`rounded-xl` or `rounded-2xl`) with `shadow-sm border border-gray-100`.
+## 3. Layout and navigation
+
+- Use `IonPage`, `IonHeader`, `IonToolbar`, `IonContent`, and Ionic navigation components in the established route structure. Many menu pages use a translucent Ionic header; some nested/detail flows use their own back/action header.
+- Respect the app shell and navigation components (`MenuLayout`, `MenuBar`, `TabBar`). Do not create a second page-level navigation system when the shell already provides one.
+- Existing screens use both `IonContent className="ion-padding"` and explicit Tailwind spacing. Follow the closest screen and avoid accidental double padding. Avoid negative margins as a new pattern; if an existing screen relies on one, verify the rendered edge alignment before changing it.
+- Use consistent horizontal gutters within a screen. Separate header/search, summary, filters, content, and bottom actions with clear vertical rhythm; do not add a summary card when it does not help the task.
+- Keep content clear of fixed FABs, bottom tab bars, and safe-area insets. Add bottom padding where scroll content could otherwise sit beneath a fixed control.
+- Prefer responsive wrapping or stacking over clipped content. Long product/customer names and large monetary values must remain readable on phone widths.
+
+## 4. Shared UI components
+
+Reuse `src/components/UI` and existing domain components before introducing a parallel component:
+
+- **`AppButton`**: `primary`, `secondary`, `outline`, `clear`, and `pill` variants; supports loading, disabled state, sizes, and full width. Use one visually dominant primary action per decision area.
+- **`AppCard`**: standard surface for grouped content and summaries. `noPadding` is available when content controls its own spacing.
+- **`AppSearchBar`**: Ionic search input with optional filter and `extraAction`. Use controlled `searchText` and `setSearchText`; use its filter state when applicable. Do not wrap it in another custom search input without a specific interaction need.
+- **`AppFAB`**: fixed bottom-end add/action control. Ensure it does not obscure the last item and does not duplicate a prominent inline action.
+- **`AppBadge`, `AppListItem`, `AppSegment`, `AppRadioGroup`**: use where their semantics match the screen; check their props before creating alternatives.
+- **`Loading`, `ContentSkeleton`, `EmptyPage`, `ErrorMessage`, `Refresher`**: shared async and list-state building blocks.
+- **Existing picker modals, `ModalBase`/`ModalCustom`, and `PaymentModal`**: prefer these for established selection and payment flows.
+
+Component implementation is the source of truth for exact styling and props. See `src/components/UI/` before documenting or relying on a specific behavior.
+
+## 5. Lists, search, and filters
+
+- Present search and filter controls before the results they affect. Show when filters are active and provide an obvious way to clear/reset them where supported.
+- Keep list rows/cards easy to scan: primary name or identifier first, then status, date, quantity, or money as secondary facts. Align repeated numeric values consistently.
+- Use the existing `Refresher` on list screens and retain the established pagination or “load more” behavior for that domain.
+- Support loading, error with retry, empty with a useful next action, and populated states. Do not show an empty-state message while data is still loading or after an unhandled error.
+- Status colors and labels should follow the domain enums and existing badge patterns. Do not invent new status colors for the same state.
+- Use swipe actions only where already established and keep an equivalent visible or accessible action available.
+
+## 6. Forms, dialogs, and destructive actions
+
+- Use React Hook Form and established Ionic/custom input patterns. Place validation feedback next to the field and explain how to correct the value.
+- Make required fields, units, currency, and input format clear. Preserve integer VND semantics for money; do not imply decimal precision where the business contract does not allow it.
+- Group related fields and keep long forms sectioned. Keep the submit action available without covering the active field or keyboard content.
+- Use a modal/sheet for focused selection or short tasks; use a dedicated page for longer workflows. Preserve the app's back/dismiss behavior.
+- Confirm destructive or financially consequential actions. State the item/action clearly in the confirmation, then provide success/error feedback after completion.
+- Use toast/haptic feedback through the existing hooks and components. Avoid duplicate feedback from both a toast and an alert for the same result.
+
+## 7. Touch, accessibility, and platform behavior
+
+- Aim for touch targets of at least 44 × 44 CSS pixels for primary interactive controls. Some existing compact controls are smaller; do not copy that sizing into new interactions.
+- Keep visible focus and pressed/selected states. Use semantic buttons and labels, accessible names for icon-only controls, and sensible reading order.
+- Do not rely only on color, placeholder text, or icons to explain an action or field.
+- Check iOS and Android behavior for keyboard, modal presentation, back navigation, safe areas, and native pickers when a change affects those interactions.
+- Platform-specific camera, scanner, haptics, and push behavior belongs in the existing hooks/services, not ad hoc UI branches.
+
+## 8. Screen review checklist
+
+Before considering a UI change complete, review:
+
+1. Does the page follow the closest existing screen and reuse its shared components?
+2. Are hierarchy, spacing, and horizontal alignment clear at phone width?
+3. Can the user reach every action without content being hidden by the keyboard, tab bar, or FAB?
+4. Do loading, retryable error, empty, and success states make sense for the data shown?
+5. Are search/filter and list refresh behaviors preserved where relevant?
+6. Are touch targets, field errors, destructive confirmations, and accessible labels present?
+7. Are Vietnamese labels and domain-specific status/money formats consistent with nearby flows?
+8. If changing styles, have the affected light/dark and iOS/Android contexts been considered?
+
+## 9. Code references
+
+- Theme: `src/theme/variables.css`, `src/theme/tailwind.css`, `tailwind.config.js`
+- Shared UI: `src/components/UI/`
+- App shell/navigation: `src/components/Layout/`, `src/components/MenuBar/`, `src/components/TabBar/`
+- Loading and list states: `src/components/Loading/`, `src/components/EmptyPage/`, `src/components/ErrorMessage/`, `src/components/Refresher/`
+- Example product list: `src/pages/Product/ProductList/`
+- Example dashboard cards/actions: `src/pages/Home/components/`
